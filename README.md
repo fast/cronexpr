@@ -107,11 +107,9 @@ If you are using `cronexpr` in your project, please feel free to open a PR to ad
 
 ## Dependencies
 
-`cronexpr` depends on:
+`cronexpr` re-exports [Jiff 1](https://docs.rs/jiff/1) as `cronexpr::jiff`. `Crontab::find_next` returns a `jiff::ZonedDateTime` on success, as does each step of `Crontab::iter_after`. `MakeTimestamp` accepts a `jiff::Timestamp` or a timestamp string and provides constructors for Unix timestamps in seconds, milliseconds, microseconds, and nanoseconds.
 
-* [jiff](https://docs.rs/jiff/) for all the datetime things. This is almost internal, except:
-  * The timestamp returned is a `jiff::Zoned`, although you can treat it as something defined by `cronexpr`.
-  * The input type `MakeTimestamp` is a wrapper of `jiff::Timestamp`, but it's defined by `cronexpr` and enables you create a Timestamp from a string, milliseconds, nanoseconds, and more, without directly depend on `jiff::Timestamp` (you can still depend on it if you'd like).
+When upgrading from cronexpr 1.x, update your direct Jiff dependency to version 1 if you pass Jiff values across the API. Replace explicit `jiff::Zoned` annotations with `jiff::ZonedDateTime`.
 
 ## Minimum Rust version policy
 

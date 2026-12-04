@@ -14,7 +14,7 @@
 
 [package]
 name = "cronexpr"
-version = "1.7.2"
+version = "2.0.0"
 
 description = "A library to parse and drive the crontab expression."
 edition = "2024"
@@ -29,7 +29,7 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
-jiff = { version = "0.2.46" }
+jiff = { version = "1" }
 
 [dev-dependencies]
 croner = { version = "=4.0.3" }
