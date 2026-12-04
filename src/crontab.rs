@@ -19,8 +19,8 @@ use jiff::Span;
 use jiff::Timestamp;
 use jiff::ToSpan;
 use jiff::Unit;
-use jiff::Zoned;
-use jiff::ZonedRound;
+use jiff::ZonedDateTime;
+use jiff::ZonedDateTimeRound;
 use jiff::civil::Weekday;
 use jiff::tz::TimeZone;
 
@@ -105,7 +105,7 @@ impl ParsedDaysOfWeek {
         }
     }
 
-    fn matches(&self, value: &Zoned) -> bool {
+    fn matches(&self, value: &ZonedDateTime) -> bool {
         let weekday = value.weekday();
         if self.literals.contains(weekday as u8) {
             return true;
@@ -157,7 +157,7 @@ impl ParsedDaysOfMonth {
         }
     }
 
-    fn matches(&self, value: &Zoned) -> bool {
+    fn matches(&self, value: &ZonedDateTime) -> bool {
         if self.literals.contains(value.day() as u8) {
             return true;
         }
@@ -359,14 +359,14 @@ impl Crontab {
     /// advance the timestamp.
     ///
     /// For more usages, see [the top-level documentation][crate].
-    pub fn find_next<T>(&self, timestamp: T) -> Result<Zoned, Error>
+    pub fn find_next<T>(&self, timestamp: T) -> Result<ZonedDateTime, Error>
     where
         T: TryInto<MakeTimestamp>,
         T::Error: std::error::Error,
     {
         let zoned = timestamp
             .try_into()
-            .map(|ts| ts.0.to_zoned(self.timezone.clone()))
+            .map(|ts| ts.0.to_zoned_datetime(self.timezone.clone()))
             .map_err(|error| Error::message(format!("failed to parse timestamp: {error}")))?;
 
         // checked at most 4 years to cover the leap year case
@@ -421,15 +421,18 @@ impl Crontab {
     {
         let zoned = timestamp
             .try_into()
-            .map(|ts| ts.0.to_zoned(self.timezone.clone()))
+            .map(|ts| ts.0.to_zoned_datetime(self.timezone.clone()))
             .map_err(|error| Error::message(format!("failed to parse timestamp: {error}")))?;
 
         Ok(self.matches_or_next(zoned)?.is_ok())
     }
 
     /// The inner result returns [`Ok`] if `ts` matches the crontab. Otherwise, returns [`Err`] that
-    /// contains the next [`Zoned`] to test.
-    fn matches_or_next(&self, zdt: Zoned) -> Result<Result<Zoned, Zoned>, Error> {
+    /// contains the next [`ZonedDateTime`] to test.
+    fn matches_or_next(
+        &self,
+        zdt: ZonedDateTime,
+    ) -> Result<Result<ZonedDateTime, ZonedDateTime>, Error> {
         if !self.months.matches(zdt.month() as u8) {
             let rest_days = zdt.days_in_month() - zdt.day() + 1;
             return advance_time_and_round(zdt, rest_days.days(), Some(Unit::Day)).map(Err);
@@ -475,7 +478,7 @@ pub struct CronTimesIter {
 }
 
 impl Iterator for CronTimesIter {
-    type Item = Result<Zoned, Error>;
+    type Item = Result<ZonedDateTime, Error>;
 
     fn next(&mut self) -> Option<Self::Item> {
         match self.crontab.find_next(self.timestamp) {
@@ -488,7 +491,11 @@ impl Iterator for CronTimesIter {
     }
 }
 
-fn advance_time_and_round(zdt: Zoned, span: Span, unit: Option<Unit>) -> Result<Zoned, Error> {
+fn advance_time_and_round(
+    zdt: ZonedDateTime,
+    span: Span,
+    unit: Option<Unit>,
+) -> Result<ZonedDateTime, Error> {
     let timestamp = zdt.timestamp();
     let mut next = zdt;
 
@@ -507,7 +514,11 @@ fn advance_time_and_round(zdt: Zoned, span: Span, unit: Option<Unit>) -> Result<
 
     if let Some(unit) = unit {
         next = next
-            .round(ZonedRound::new().mode(RoundMode::Trunc).smallest(unit))
+            .round(
+                ZonedDateTimeRound::new()
+                    .mode(RoundMode::Trunc)
+                    .smallest(unit),
+            )
             .map_err(|error| {
                 Error::message(format!(
                     "failed to round timestamp; end with {next}: {error}"
@@ -519,10 +530,10 @@ fn advance_time_and_round(zdt: Zoned, span: Span, unit: Option<Unit>) -> Result<
         && (next.timestamp() <= timestamp || transition <= next.timestamp())
     {
         // Recheck all fields after an offset change, but keep earlier rounded candidates.
-        next = transition.to_zoned(next.time_zone().clone());
+        next = transition.to_zoned_datetime(next.time_zone().clone());
         next = next
             .round(
-                ZonedRound::new()
+                ZonedDateTimeRound::new()
                     .mode(RoundMode::Ceil)
                     .smallest(Unit::Minute),
             )
@@ -541,7 +552,7 @@ mod tests {
     use std::str::FromStr;
 
     use insta::assert_snapshot;
-    use jiff::Zoned;
+    use jiff::ZonedDateTime;
 
     use crate::CronTimesIter;
     use crate::Crontab;
@@ -551,7 +562,7 @@ mod tests {
         crontab.iter_after(timestamp).unwrap()
     }
 
-    fn next(iter: &mut CronTimesIter) -> Zoned {
+    fn next(iter: &mut CronTimesIter) -> ZonedDateTime {
         iter.next().unwrap().unwrap()
     }
 
@@ -600,7 +611,7 @@ mod tests {
 
         for expression in ["0 0 1 * * America/New_York", "0 0 * NOV * America/New_York"] {
             let mut iter = make_iter(expression, "2015-10-31T12:00:00Z");
-            let expected: Zoned = "2015-11-01T00:00:00-04:00[America/New_York]"
+            let expected: ZonedDateTime = "2015-11-01T00:00:00-04:00[America/New_York]"
                 .parse()
                 .unwrap();
             assert_eq!(next(&mut iter), expected, "{expression}");
