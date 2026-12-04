@@ -88,7 +88,7 @@ fn main() {
 
 ## Usage
 
-`cronexpr` is [on crates.io](https://crates.io/crates/cronexpr) and can be used by adding `cronexpr` to your dependencies in your project's `Cargo.toml`. Or more simply, just run `cargo add cronexpr`.
+Run `cargo add cronexpr@2` to add [cronexpr](https://crates.io/crates/cronexpr) to your project's `Cargo.toml`.
 
 ## Benchmarks
 
@@ -109,13 +109,11 @@ If you are using `cronexpr` in your project, please feel free to open a PR to ad
 
 `cronexpr` re-exports [Jiff 1](https://docs.rs/jiff/1) as `cronexpr::jiff`. `Crontab::find_next` returns a `jiff::ZonedDateTime` on success, as does each step of `Crontab::iter_after`. `MakeTimestamp` accepts a `jiff::Timestamp` or a timestamp string and provides constructors for Unix timestamps in seconds, milliseconds, microseconds, and nanoseconds.
 
-When upgrading from cronexpr 1.x, update your direct Jiff dependency to version 1 if you pass Jiff values across the API. Replace explicit `jiff::Zoned` annotations with `jiff::ZonedDateTime`.
+When upgrading from cronexpr 1.x to 2.x, update your direct Jiff dependency to version 1 if you pass Jiff values across the API. Replace explicit `jiff::Zoned` annotations with `jiff::ZonedDateTime`.
 
 ## Minimum Rust version policy
 
-This crate is built against the latest stable release, and its minimum supported rustc version is 1.88.0.
-
-The policy is that the minimum Rust version required to use this crate can be increased in minor version updates. For example, if cronexpr 1.0 requires Rust 1.20.0, then cronexpr 1.0.z for all values of z will also require Rust 1.20.0 or newer. However, cronexpr 1.y for y > 0 may require a newer minimum version of Rust.
+All cronexpr 2.0.x releases support Rust 1.88.0. CI tests the minimum supported Rust version and the latest stable release. A minor release may raise the minimum.
 
 ## License
 
