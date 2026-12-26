@@ -369,15 +369,16 @@ impl Crontab {
             .map(|ts| ts.0.to_zoned_datetime(self.timezone.clone()))
             .map_err(|error| Error::message(format!("failed to parse timestamp: {error}")))?;
 
-        // checked at most 4 years to cover the leap year case
-        let bound = &zoned + 4.years();
+        // checked at most 4 years to cover the leap year case; if the bound is not representable,
+        // keep searching until advancing the timestamp itself fails
+        let bound = zoned.checked_add(4.years()).ok();
 
         // at least should be the next minutes
         let mut next = zoned;
         next = advance_time_and_round(next, 1.minute(), Some(Unit::Minute))?;
 
         loop {
-            if next > bound {
+            if bound.as_ref().is_some_and(|bound| next > *bound) {
                 return Err(Error::message(format!(
                     "failed to find next timestamp in four years; end with {next}"
                 )));
@@ -564,6 +565,20 @@ mod tests {
 
     fn next(iter: &mut CronTimesIter) -> ZonedDateTime {
         iter.next().unwrap().unwrap()
+    }
+
+    #[test]
+    fn test_find_next_near_max_timestamp_returns_error() {
+        let crontab = Crontab::from_str("0 0 29 FEB * UTC").unwrap();
+        assert!(crontab.find_next("9998-01-01T00:00:00Z").is_err());
+        assert!(crontab.find_next("9999-06-01T00:00:00Z").is_err());
+
+        let crontab = Crontab::from_str("0 0 * * * UTC").unwrap();
+        assert_snapshot!(
+            crontab.find_next("9998-01-01T00:00:00Z").unwrap(),
+            @"9998-01-02T00:00:00+00:00[UTC]"
+        );
+        assert!(crontab.find_next("9999-12-31T00:00:00Z").is_err());
     }
 
     #[test]
